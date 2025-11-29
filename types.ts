@@ -1,3 +1,4 @@
+
 export enum TripStatus {
   DRAFT = 'Draft', // Sales
   PENDING_FINANCE = 'Pending Finance Check', // Finance
@@ -41,6 +42,12 @@ export interface Vehicle {
   type: string;
   status: 'Available' | 'On Trip' | 'Maintenance';
   fuelLevel: number;
+  mileage: number;
+  lastMaintenanceDate: string;
+  nextServiceDue: string;
+  driverName?: string;
+  location?: string;
+  healthScore: number; // 0-100
 }
 
 export enum Page {
@@ -48,11 +55,20 @@ export enum Page {
   OPERATIONS = 'Operations / Trip Expenses',
   FLEET = 'Fleet Management',
   DRIVER = 'Driver Management',
-  TRIP_MANAGEMENT = 'Trip Management',
+  
+  // Trip Management Sub-pages
+  TRIP_MANAGEMENT = 'Trip Management', 
+  TRIP_ALL = 'All Trips',
+  TRIP_SALES = 'Sales / Requests',
+  TRIP_FINANCE = 'Finance Pending',
+  TRIP_APPROVAL = 'CEO Approval',
+  TRIP_OPS = 'Active Operations',
+
   CUSTOMER_REVENUE = 'Customer & Revenue Management',
   CUSTOMERS = 'Customers',
   INVOICES = 'Invoices',
   PAYMENTS = 'Payments',
+  
   ACCOUNTING = 'Accounting',
   SETTINGS = 'Settings',
   USER_MANAGEMENT = 'User Management'

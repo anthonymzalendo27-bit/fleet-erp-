@@ -1,8 +1,10 @@
+
 import React, { useState } from 'react';
 import { Page, Trip, TripStatus, Vehicle } from './types';
 import Dashboard from './components/Dashboard';
 import TripManagement from './components/TripManagement';
 import Operations from './components/Operations';
+import FleetManagement from './components/FleetManagement';
 import { 
   LayoutDashboard, 
   Briefcase, 
@@ -20,7 +22,11 @@ import {
   Receipt, 
   UserCog, 
   ShieldCheck,
-  DollarSign
+  DollarSign,
+  ClipboardList,
+  CheckSquare,
+  Activity,
+  UserCheck
 } from 'lucide-react';
 
 // --- MOCK DATA ---
@@ -38,7 +44,8 @@ const MOCK_TRIPS: Trip[] = [
     advanceRequired: true,
     advanceAmount: 600,
     advancePaid: false,
-    notes: 'Urgent delivery window.'
+    notes: 'Urgent delivery window.',
+    vehicleId: 'T-101'
   },
   {
     id: 'TRP-9102',
@@ -53,7 +60,8 @@ const MOCK_TRIPS: Trip[] = [
     advanceRequired: false,
     advanceAmount: 0,
     advancePaid: false,
-    notes: ''
+    notes: '',
+    vehicleId: 'T-104'
   },
   {
     id: 'TRP-1120',
@@ -68,7 +76,8 @@ const MOCK_TRIPS: Trip[] = [
     advanceRequired: true,
     advanceAmount: 1000,
     advancePaid: true,
-    notes: 'High value cargo.'
+    notes: 'High value cargo.',
+    vehicleId: 'T-102'
   },
   {
     id: 'TRP-4401',
@@ -83,15 +92,36 @@ const MOCK_TRIPS: Trip[] = [
     advanceRequired: false,
     advanceAmount: 0,
     advancePaid: false,
-    notes: ''
+    notes: '',
+    vehicleId: 'T-103'
   }
 ];
 
 const MOCK_VEHICLES: Vehicle[] = [
-    { id: 'v1', plate: 'KSA-9921', type: 'Volvo FH16', status: 'Available', fuelLevel: 90 },
-    { id: 'v2', plate: 'DXB-1022', type: 'Mercedes Actros', status: 'On Trip', fuelLevel: 45 },
-    { id: 'v3', plate: 'AUH-5501', type: 'Scania R500', status: 'Maintenance', fuelLevel: 10 },
-    { id: 'v4', plate: 'SHJ-3392', type: 'Man TGX', status: 'Available', fuelLevel: 100 },
+    { 
+      id: 'v1', plate: 'KSA-9921', type: 'Volvo FH16', status: 'Available', fuelLevel: 90, 
+      mileage: 120500, lastMaintenanceDate: '2023-09-15', nextServiceDue: '2023-12-15', healthScore: 95, location: 'Chicago Depot'
+    },
+    { 
+      id: 'v2', plate: 'DXB-1022', type: 'Mercedes Actros', status: 'On Trip', fuelLevel: 45, 
+      mileage: 85000, lastMaintenanceDate: '2023-10-01', nextServiceDue: '2024-01-01', healthScore: 88, driverName: 'John Doe', location: 'En route to Miami'
+    },
+    { 
+      id: 'v3', plate: 'AUH-5501', type: 'Scania R500', status: 'Maintenance', fuelLevel: 10, 
+      mileage: 210000, lastMaintenanceDate: '2023-08-20', nextServiceDue: '2023-10-25', healthScore: 65, location: 'Service Center A'
+    },
+    { 
+      id: 'v4', plate: 'SHJ-3392', type: 'Man TGX', status: 'Available', fuelLevel: 100, 
+      mileage: 45000, lastMaintenanceDate: '2023-10-10', nextServiceDue: '2024-02-10', healthScore: 98, location: 'Dallas Hub'
+    },
+    { 
+      id: 'v5', plate: 'NYC-8812', type: 'Tesla Semi', status: 'On Trip', fuelLevel: 78, 
+      mileage: 12000, lastMaintenanceDate: '2023-09-01', nextServiceDue: '2024-03-01', healthScore: 99, driverName: 'Sarah Smith', location: 'I-95 South'
+    },
+    { 
+      id: 'v6', plate: 'LAX-4451', type: 'Volvo VNL', status: 'Available', fuelLevel: 30, 
+      mileage: 320000, lastMaintenanceDate: '2023-07-15', nextServiceDue: '2023-10-30', healthScore: 72, location: 'LA Terminal'
+    },
 ];
 
 // Navigation Structure Definition
@@ -106,9 +136,20 @@ const NAV_STRUCTURE: NavItem[] = [
   { label: 'Dashboard', icon: LayoutDashboard, page: Page.DASHBOARD },
   { label: 'Fleet Management', icon: Truck, page: Page.FLEET },
   { label: 'Driver Management', icon: Users, page: Page.DRIVER },
-  { label: 'Trip Management', icon: Briefcase, page: Page.TRIP_MANAGEMENT },
   { 
-    label: 'Customer & Revenue', 
+    label: 'Trip Management', 
+    icon: Briefcase, 
+    page: Page.TRIP_MANAGEMENT,
+    children: [
+      { label: 'All Trips', icon: ClipboardList, page: Page.TRIP_ALL },
+      { label: 'Sales Requests', icon: FileText, page: Page.TRIP_SALES },
+      { label: 'Finance Check', icon: DollarSign, page: Page.TRIP_FINANCE },
+      { label: 'CEO Approval', icon: UserCheck, page: Page.TRIP_APPROVAL },
+      { label: 'Active Operations', icon: Activity, page: Page.TRIP_OPS },
+    ]
+  },
+  { 
+    label: 'Customer & Revenue Management', 
     icon: DollarSign, 
     page: Page.CUSTOMER_REVENUE,
     children: [
@@ -284,9 +325,10 @@ const App: React.FC = () => {
   
   // Track expanded state for sidebar menus
   const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({
+    'Trip Management': true,
     'Operations / Trip Expenses': false,
     'Accounting': false,
-    'Customer & Revenue': true
+    'Customer & Revenue Management': false
   });
 
   const handleToggle = (label: string) => {
@@ -299,8 +341,22 @@ const App: React.FC = () => {
 
   const handleCreateTrip = (newTrip: Trip) => {
     setTrips([newTrip, ...trips]);
-    setCurrentPage(Page.TRIP_MANAGEMENT);
+    // Navigate to All Trips or Sales Requests after creation
+    setCurrentPage(Page.TRIP_ALL);
   };
+
+  // Helper to determine View Mode for TripManagement
+  const getTripViewMode = (page: Page): 'ALL' | 'SALES' | 'FINANCE' | 'CEO' | 'OPS' => {
+    switch(page) {
+      case Page.TRIP_SALES: return 'SALES';
+      case Page.TRIP_FINANCE: return 'FINANCE';
+      case Page.TRIP_APPROVAL: return 'CEO';
+      case Page.TRIP_OPS: return 'OPS';
+      default: return 'ALL';
+    }
+  };
+
+  const isTripPage = [Page.TRIP_MANAGEMENT, Page.TRIP_ALL, Page.TRIP_SALES, Page.TRIP_FINANCE, Page.TRIP_APPROVAL, Page.TRIP_OPS].includes(currentPage);
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden font-sans text-slate-900">
@@ -405,13 +461,20 @@ const App: React.FC = () => {
 
         <div className="flex-1 overflow-auto bg-slate-50/50">
           {currentPage === Page.DASHBOARD && <Dashboard trips={trips} vehicles={vehicles} />}
-          {currentPage === Page.TRIP_MANAGEMENT && (
-            <TripManagement trips={trips} onUpdateTrip={handleUpdateTrip} onCreateTrip={handleCreateTrip} />
+          {currentPage === Page.FLEET && <FleetManagement vehicles={vehicles} />}
+          
+          {isTripPage && (
+            <TripManagement 
+              trips={trips} 
+              onUpdateTrip={handleUpdateTrip} 
+              onCreateTrip={handleCreateTrip} 
+              viewMode={getTripViewMode(currentPage)}
+            />
           )}
+
           {currentPage === Page.OPERATIONS && <Operations vehicles={vehicles} />}
           
           {/* New Page Placeholders */}
-          {currentPage === Page.FLEET && <PlaceholderPage title="Fleet Management" icon={Truck} />}
           {currentPage === Page.DRIVER && <PlaceholderPage title="Driver Management" icon={Users} />}
           
           {/* Customer & Revenue Pages */}

@@ -1,25 +1,25 @@
 import React, { useState } from 'react';
 import { Trip, TripStatus } from '../types';
-import { CheckCircle, XCircle, AlertCircle, Play, DollarSign, Truck, FileText, Sparkles, MapPin, Calculator } from 'lucide-react';
+import { CheckCircle, XCircle, AlertCircle, Truck, MapPin, Sparkles, DollarSign } from 'lucide-react';
 import { analyzeTripRisk, estimateTripExpenses } from '../services/geminiService';
 
 interface TripManagementProps {
   trips: Trip[];
   onUpdateTrip: (trip: Trip) => void;
   onCreateTrip: (trip: Trip) => void;
+  viewMode: 'ALL' | 'SALES' | 'FINANCE' | 'CEO' | 'OPS';
 }
 
-const TripManagement: React.FC<TripManagementProps> = ({ trips, onUpdateTrip, onCreateTrip }) => {
-  const [activeTab, setActiveTab] = useState<'ALL' | 'SALES' | 'FINANCE' | 'CEO' | 'OPS'>('ALL');
+const TripManagement: React.FC<TripManagementProps> = ({ trips, onUpdateTrip, onCreateTrip, viewMode }) => {
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
   const [aiAnalysis, setAiAnalysis] = useState<string>('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [isEstimating, setIsEstimating] = useState(false);
 
-  // Filter trips based on simulated role views
+  // Filter trips based on passed viewMode
   const getFilteredTrips = () => {
-    switch (activeTab) {
+    switch (viewMode) {
       case 'SALES': return trips.filter(t => t.status === TripStatus.DRAFT);
       case 'FINANCE': return trips.filter(t => [TripStatus.PENDING_FINANCE, TripStatus.APPROVED, TripStatus.DELIVERED, TripStatus.COMPLETED].includes(t.status));
       case 'CEO': return trips.filter(t => t.status === TripStatus.FINANCE_CLEARED);
@@ -27,6 +27,16 @@ const TripManagement: React.FC<TripManagementProps> = ({ trips, onUpdateTrip, on
       default: return trips;
     }
   };
+
+  const getPageTitle = () => {
+    switch (viewMode) {
+        case 'SALES': return 'Sales Requests';
+        case 'FINANCE': return 'Finance Pre-Check';
+        case 'CEO': return 'Executive Approval';
+        case 'OPS': return 'Trip Operations';
+        default: return 'All Trips';
+    }
+  }
 
   const handleAIAnalyze = async (trip: Trip) => {
     setIsAnalyzing(true);
@@ -98,12 +108,14 @@ const TripManagement: React.FC<TripManagementProps> = ({ trips, onUpdateTrip, on
     setIsEstimating(false);
   };
 
+  const displayedTrips = getFilteredTrips();
+
   return (
     <div className="p-6 h-full flex flex-col">
-      {/* Header & Role Switcher */}
+      {/* Header */}
       <div className="flex justify-between items-center mb-6">
         <div>
-          <h2 className="text-2xl font-bold text-slate-800">Trip Management</h2>
+          <h2 className="text-2xl font-bold text-slate-800">{getPageTitle()}</h2>
           <p className="text-slate-500 text-sm">Manage the lifecycle of shipments from order to payment.</p>
         </div>
         <button 
@@ -115,67 +127,57 @@ const TripManagement: React.FC<TripManagementProps> = ({ trips, onUpdateTrip, on
         </button>
       </div>
 
-      {/* Role Tabs */}
-      <div className="flex space-x-1 mb-6 bg-slate-100 p-1 rounded-lg w-fit">
-        {['ALL', 'SALES', 'FINANCE', 'CEO', 'OPS'].map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab as any)}
-            className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${
-              activeTab === tab 
-                ? 'bg-white text-blue-600 shadow-sm' 
-                : 'text-slate-500 hover:text-slate-700'
-            }`}
-          >
-            {tab === 'OPS' ? 'OPERATIONS' : tab}
-          </button>
-        ))}
-      </div>
-
       {/* Trip List */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 overflow-y-auto pb-10">
-        {getFilteredTrips().map((trip) => (
-          <div 
-            key={trip.id} 
-            onClick={() => { setSelectedTrip(trip); setAiAnalysis(''); }}
-            className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer group"
-          >
-            <div className="flex justify-between items-start mb-3">
-              <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${getStatusColor(trip.status)}`}>
-                {trip.status}
-              </span>
-              <span className="text-xs text-slate-400">{trip.dateCreated}</span>
+        {displayedTrips.length === 0 ? (
+            <div className="col-span-full flex flex-col items-center justify-center p-10 text-slate-400 border-2 border-dashed border-slate-200 rounded-xl">
+                <Truck size={48} className="mb-4 opacity-30" />
+                <p>No trips found in this category.</p>
             </div>
-            
-            <h3 className="font-bold text-slate-800 text-lg mb-1">{trip.customerName}</h3>
-            <div className="flex items-center text-slate-600 text-sm mb-4">
-              <MapPin size={14} className="mr-1" />
-              {trip.routeFrom} <span className="mx-2 text-slate-300">→</span> {trip.routeTo}
-            </div>
+        ) : (
+            displayedTrips.map((trip) => (
+            <div 
+                key={trip.id} 
+                onClick={() => { setSelectedTrip(trip); setAiAnalysis(''); }}
+                className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer group"
+            >
+                <div className="flex justify-between items-start mb-3">
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${getStatusColor(trip.status)}`}>
+                    {trip.status}
+                </span>
+                <span className="text-xs text-slate-400">{trip.dateCreated}</span>
+                </div>
+                
+                <h3 className="font-bold text-slate-800 text-lg mb-1">{trip.customerName}</h3>
+                <div className="flex items-center text-slate-600 text-sm mb-4">
+                <MapPin size={14} className="mr-1" />
+                {trip.routeFrom} <span className="mx-2 text-slate-300">→</span> {trip.routeTo}
+                </div>
 
-            <div className="grid grid-cols-2 gap-4 mb-4 bg-slate-50 p-3 rounded-lg border border-slate-100">
-              <div>
-                <p className="text-xs text-slate-500 uppercase font-semibold">Revenue</p>
-                <p className="font-mono text-emerald-600 font-bold">${trip.agreedRate}</p>
-              </div>
-              <div>
-                <p className="text-xs text-slate-500 uppercase font-semibold">Expenses</p>
-                <p className="font-mono text-red-500 font-bold">${trip.estimatedExpenses}</p>
-              </div>
-            </div>
+                <div className="grid grid-cols-2 gap-4 mb-4 bg-slate-50 p-3 rounded-lg border border-slate-100">
+                <div>
+                    <p className="text-xs text-slate-500 uppercase font-semibold">Revenue</p>
+                    <p className="font-mono text-emerald-600 font-bold">${trip.agreedRate}</p>
+                </div>
+                <div>
+                    <p className="text-xs text-slate-500 uppercase font-semibold">Expenses</p>
+                    <p className="font-mono text-red-500 font-bold">${trip.estimatedExpenses}</p>
+                </div>
+                </div>
 
-            <div className="flex items-center justify-between text-xs text-slate-400 group-hover:text-blue-500 transition-colors">
-              <span>ID: #{trip.id}</span>
-              <span>View Details →</span>
+                <div className="flex items-center justify-between text-xs text-slate-400 group-hover:text-blue-500 transition-colors">
+                <span>ID: #{trip.id}</span>
+                <span>View Details →</span>
+                </div>
             </div>
-          </div>
-        ))}
+            ))
+        )}
       </div>
 
       {/* Create Modal */}
       {showCreateModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-           <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
+           <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden animate-fade-in-up">
              <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
                <h3 className="text-xl font-bold text-slate-800">Create New Trip</h3>
                <button onClick={() => setShowCreateModal(false)} className="text-slate-400 hover:text-slate-600"><XCircle size={24} /></button>

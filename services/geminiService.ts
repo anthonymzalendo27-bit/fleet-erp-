@@ -1,5 +1,6 @@
+
 import { GoogleGenAI, Type } from "@google/genai";
-import { Trip, TripStatus } from "../types";
+import { Trip, TripStatus, Vehicle } from "../types";
 
 const apiKey = process.env.API_KEY || '';
 const ai = new GoogleGenAI({ apiKey });
@@ -99,11 +100,37 @@ export const generateFleetInsights = async (stats: string): Promise<string> => {
   try {
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash',
-      contents: `Analyze these fleet stats and give one strategic insight or warning (max 1 sentence): ${stats}`,
+      contents: `Analyze these fleet stats and give one strategic insight or warning (max 1 sentence) focusing on profitability and maintenance: ${stats}`,
     });
     return response.text || "No insights.";
   } catch (e) {
     return "Insights unavailable.";
+  }
+};
+
+export const analyzeFleetHealth = async (vehicles: Vehicle[]): Promise<string> => {
+  if (!apiKey) return "AI unavailable";
+  try {
+    const summary = vehicles.map(v => `${v.plate}: ${v.status}, Fuel ${v.fuelLevel}%, Mileage ${v.mileage}`).join('\n');
+    const prompt = `
+      Act as a Fleet Operations Director. Analyze this vehicle data:
+      ${summary}
+      
+      Provide 3 bullet points on:
+      1. Fleet Utilization efficiency.
+      2. Potential maintenance risks (based on mileage/status).
+      3. A specific action to improve operations today.
+      
+      Format as Markdown.
+    `;
+    
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: prompt,
+    });
+    return response.text || "Analysis unavailable.";
+  } catch (e) {
+    return "Fleet analysis service unavailable.";
   }
 };
 
